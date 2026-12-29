@@ -3,7 +3,7 @@
 //   node export.mjs                          整首导出 → mv.mp4
 //   node export.mjs --from 20 --to 35        只导出一段（试看用），音频也会截取对应部分
 //   node export.mjs --shots 5,22.5,45        只截几张图到 shots/，检查画面
-//   可选：--workers 4  --fps 30  --crf 18  --mb 3（运动模糊子帧数，1 = 关）  --out 名字.mp4
+//   可选：--workers 4  --fps 60  --crf 18  --mb 3（运动模糊子帧数，1 = 关）  --out 名字.mp4
 //   最高画质：--png --mb 6 --crf 14 --preset slow（慢很多）
 //   竖屏预告：--page teaser.html --audio output/teaser_audio.wav --out output/谎话预告.mp4
 //
@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2), args = {};
 for (let i = 0; i < argv.length; i++) if (argv[i].startsWith('--')) args[argv[i].slice(2)] = argv[i + 1]?.startsWith('--') ? true : argv[++i] ?? true;
-const FPS = +(args.fps || 30), CRF = +(args.crf || 18), SAMPLES = +(args.mb || 3);   // --mb 子帧数（运动模糊），1 = 关
+const FPS = +(args.fps || 60), CRF = +(args.crf || 18), SAMPLES = +(args.mb || 3);   // --mb 子帧数（运动模糊），1 = 关
 const PNG = !!args.png, PRESET = args.preset || 'medium';                         // --png 无损传帧；--preset slow 等
 const WORKERS = args.shots ? 1 : Math.max(1, +(args.workers || Math.min(4, Math.floor(availableParallelism() / 2))));
 const PAGE = resolve(here, args.page || 'mv.html');

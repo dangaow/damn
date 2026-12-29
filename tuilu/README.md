@@ -20,6 +20,6 @@ python analyze/4_merge.py WORK                                               # �
 python fonts.py                                                              # 改了画面里的字以后重跑
 
 node export.mjs --audio song.wav --shots 26.7,57.6                           # 截图
-node export.mjs --audio song.wav --query s=0.5 --mb 3 --out output/试看.mp4  # 540p 试看
+node export.mjs --audio song.wav --query s=0.5 --mb 3 --out output/试看.mp4  # 540p60 试看
 node export.mjs --audio song.wav --png --mb 6 --crf 14 --out output/母版.mp4 # 1080p
 ```
