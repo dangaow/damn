@@ -22,5 +22,5 @@ python fonts.py                                                              # �
 
 node export.mjs --audio song.wav --shots 26.7,57.6                           # 截图
 node export.mjs --audio song.wav --query s=0.5 --mb 3 --out output/试看.mp4  # 540p60 试看
-node export.mjs --audio song.wav --png --mb 6 --crf 14 --out output/母版.mp4 # 1080p
+node export.mjs --audio song.wav --mb 3 --crf 17 --out output/母版.mp4      # 1080p60，可用 --from --to 分段
 ```

@@ -25,7 +25,7 @@ function render(t, n = 1) {
 const ready = Promise.all(['900 20px "Noto Serif SC"', '400 20px "Noto Serif SC"', '900 20px "Noto Sans SC"', '20px "Space Mono"'].map(f => document.fonts.load(f, '退A')));
 let ok = false; ready.then(() => ok = true);
 window.__ready = () => ok; window.__info = () => ({ duration: D.duration, title: D.title });
-window.__frame = (t, n = 3, png = false) => { render(t, n); return OUT.toDataURL(png ? 'image/png' : 'image/jpeg', .93); };
+window.__frame = (t, n = 3, png = false) => { render(t, n); return OUT.toDataURL(png ? 'image/png' : 'image/jpeg', .98); };
 if (!EXPORT) { const au = document.getElementById('au'), loop = () => { render(au.currentTime); if (!au.paused) requestAnimationFrame(loop); };
   au.onplay = loop; au.onseeked = loop; OUT.onclick = () => au.paused ? au.play() : au.pause();
   addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); OUT.onclick(); } if (e.key === 'ArrowLeft') au.currentTime -= 5; if (e.key === 'ArrowRight') au.currentTime += 5; }); ready.then(loop); }

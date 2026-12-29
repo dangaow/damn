@@ -106,6 +106,7 @@ console.log(`导出 ${T0}s–${T1.toFixed(2)}s，${N} 帧，${workers.length} �
 const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', PNG ? 'png' : 'mjpeg', '-i', '-',
   '-ss', String(T0), '-t', String(T1 - T0), '-i', AUDIO,
   '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-preset', PRESET, '-crf', String(CRF), '-pix_fmt', 'yuv420p', ...(PNG ? ['-tune', 'grain'] : []),
+  '-vf', PNG ? 'scale=out_color_matrix=bt709:out_range=tv' : 'scale=in_color_matrix=bt601:in_range=pc:out_color_matrix=bt709:out_range=tv',
   '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
   '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', OUT], { stdio: ['pipe', 'inherit', 'inherit'] });
 const ffDone = new Promise((res, rej) => ff.on('close', c => c === 0 ? res() : rej(new Error(`ffmpeg 退出码 ${c}`))));
