@@ -97,10 +97,10 @@ const GLX = (() => {
     float zx=WX/max(abs(d.x),1e-4),zy=(d.y>0.?TOP:BOT)/max(abs(d.y),1e-4),z=min(min(zx,zy),90.); vec3 n=zx<zy?vec3(-sign(d.x),0,0):vec3(0,-sign(d.y),0); bool rib=false; float k0=floor(P/4.);
     for(int i=0;i<22;i++){ float rz=P-(k0-float(i))*4.; if(rz<.2) continue; if(rz>z) break; vec2 v=d*rz; if(abs(v.x)>WX-.20||v.y>TOP-.17){ z=rz; n=vec3(0,0,-1); rib=true; break; } }
     vec3 p=vec3(d*z,z); float wz=P-z,aa=z/res.y*1.6; vec3 alb=vec3(.42,.50,.45); bool fl=!rib&&n.y>.5;
-    if(!rib&&abs(n.x)>.5){ vec2 g=vec2(wz,p.y)/vec2(.30,.15); g.x+=.5*mod(floor(g.y),2.); vec2 f=abs(fract(g)-.5); float gr=max(smoothstep(.5-.03-aa*3.,.5,f.x),smoothstep(.5-.06-aa*6.,.5,f.y))*exp(-z*.12); alb=mix(vec3(.50,.60,.54),vec3(.20,.25,.22),gr)*(.75+.35*h21(floor(g)))*(.55+.6*fbm(vec2(wz*.6,p.y*2.))); alb=mix(alb,vec3(.10,.28,.20),smoothstep(-.52,-.54,p.y)*.8); }
+    if(!rib&&abs(n.x)>.5){ vec2 g=vec2(wz,p.y)/vec2(.20,.10); g.x+=.5*mod(floor(g.y),2.); vec2 f=abs(fract(g)-.5); float gr=max(smoothstep(.5-.03-aa*3.,.5,f.x),smoothstep(.5-.06-aa*6.,.5,f.y))*exp(-z*.12); alb=mix(vec3(.50,.57,.52),vec3(.13,.16,.14),gr)*(.88+.18*h21(floor(g)))*(.42+.85*fbm(vec2(wz*.9,p.y*.7)))*(1.-.45*smoothstep(.55,.85,fbm(vec2(wz*5.,p.y*.45+2.)))); vec2 tl=vec2(h21(floor(g)+3.),h21(floor(g)+8.))-.5; n=normalize(n+vec3(0.,tl.y,tl.x)*.030); alb=mix(alb,vec3(.10,.28,.20),smoothstep(-.52,-.54,p.y)*.8); }
     else if(fl){ alb=vec3(.16,.19,.17)*(.6+.7*fbm(p.xz*vec2(2.,0.)+vec2(0.,wz*2.))); float ty=abs(p.x); if(ty<.22){ vec2 f=fract(vec2(p.x,wz)/.11)-.5; alb=mix(vec3(.50,.40,.08),vec3(.75,.62,.16),smoothstep(.36,.24,length(f))*exp(-z*.2)); } }
     else if(!rib) alb=vec3(.22,.26,.24);
-    vec3 li=lit(p+n*.01,n)+vec3(.012,.020,.016); vec3 col=alb*li;
+    vec3 li=lit(p+n*.01,n)+vec3(.012,.020,.016); vec3 col=alb*li; if(!rib&&abs(n.x)>.5){ vec3 r=reflect(rd,n); for(int i=0;i<12;i++){ float id=k0-float(i)+1.,lz=P-id*4.-2.; if(lz<.2) continue; vec3 L=vec3(clamp(p.x+r.x*2.,-.6,.6),TOP-.08,lz)-p; float b=max(dot(L,r),0.),d=length(L-r*b); col+=vec3(.62,1.,.80)*tubeOn(id)*(1.-.97*grn)*exp(-d*d*(p.y>-.53?26.:60.))*.42*step(.01,b)*exp(-lz*.03); } vec3 G=vec3(clamp(p.x,-.9,.9),.75,zs)-p; float b=max(dot(G,r),0.),d=length(G-r*b); col+=vec3(.08,1.,.48)*grn*exp(-d*d*9.)*.35; } if(!rib&&n.y<-.5){ float pi=min(abs(abs(p.x)-1.35),abs(abs(p.x)-1.12)); col*=mix(.35,1.,smoothstep(.03,.075,pi)); col+=vec3(.30,.42,.36)*li*smoothstep(.040,.010,pi)*.45; }
     if(fl){ float w=.02+.05*fbm(vec2(p.x*3.,wz*3.)); for(int i=0;i<14;i++){ float id=k0-float(i),lz=P-id*4.-2.; if(lz<.3) continue; vec2 v=vec2(d.x,-d.y)*lz; vec2 c=vec2(0.,TOP-.08+2.*BOT); v.y=-d.y*lz; float dy=abs(v.y-c.y+0.)/(w*lz*2.+.10),dx=max(abs(v.x)-.6,0.)/(w*lz+.04); col+=vec3(.6,1.,.8)*tubeOn(id)*(1.-grn)*.16*exp(-dy*dy-dx*dx)*exp(-lz*.05); }
       vec2 v=vec2(d.x,-d.y)*zs; float dy=abs(v.y-(.80+2.*BOT))/.75,dx=max(abs(v.x)-.95,0.)/.22; col+=vec3(.08,1.,.48)*grn*.55*exp(-dy*dy-dx*dx); }
     for(int i=0;i<18;i++){ float id=k0-float(i),lz=P-id*4.-2.; if(lz<.3||lz>z+.4) continue; vec2 v=d*lz; float w=lz*1.4/res.y; col+=vec3(.75,1.,.88)*tubeOn(id)*(1.-.985*grn)*2.6*smoothstep(.045+w,.03,abs(v.y-(TOP-.08)))*smoothstep(.6+w,.58,abs(v.x))*exp(-lz*.02); }
@@ -116,31 +116,45 @@ const GLX = (() => {
   float shad(vec3 p,vec3 l,float far,float k){ float r=1.,t=.04; for(int i=0;i<34;i++){ float h=map(p+l*t); r=min(r,k*h/t); t+=clamp(h,.02,.5); if(r<.003||t>far) break; } return clamp(r,0.,1.); }
   vec3 ray(float F){ vec2 q=(uv-vec2(.5,.53))*vec2(res.x/res.y,1.); return normalize(vec3(q,F)); }`;
   // 夜里没人的车厢
-  const CAR = BX + `uniform float k1,k2,k3; float gl0;
-  float map(vec3 p){ float x=abs(p.x),y=p.y; float bay=mod(p.z,6.6),zr=mod(p.z,2.2)-1.1; bool door=bay>4.4;
-    float hole=door?bx2(vec2(abs(zr)-.36,y-.12),vec2(.25,.44))-.05:bx2(vec2(zr,y-.14),vec2(.86,.36))-.07; float d=max(1.42-x,-hole); d=min(d,1.49-x); d=min(d,min(y+1.35,.98-y)); d=min(d,(2.06-x-y)*.707); d=min(d,18.2-p.z);
-    float bz=abs(bay-2.2)-1.92; d=min(d,max(bx2(vec2(x-1.22,y+.93),vec2(.23,.055))-.03,bz)); d=min(d,max(bx2(vec2(x-1.39,y+.62),vec2(.035,.23))-.03,bz)); d=min(d,max(bx2(vec2(x-1.30,y+1.2),vec2(.12,.16)),bz));
-    float pz=abs(bay-2.2)-1.98; d=min(d,length(vec2(x-.98,pz))-.018); d=min(d,length(vec2(x-.70,y-.70))-.014);
-    float sz=mod(p.z,.44)-.22,sw=.035*sin(time*2.6+floor(p.z/.44)*.35)*(.70-y); vec3 s=vec3(x-.70-sw*sign(p.x),y,sz); d=min(d,bx(s-vec3(0.,.58,0.),vec3(.006,.12,.016))); vec2 h=vec2(length(vec2(s.z,s.y-.40))-.058,s.x); d=min(d,length(h)-.010); 
-    if(p.z>17.9) d=min(d,max(18.1-p.z,-bx2(vec2(p.x,y+.25),vec2(.40,1.02)))); return d; }`+RM+`
-  vec3 outC(){ return mode<.5?vec3(1.,.50,.15):vec3(.42,.66,1.); }
-  // 窗外：两层远近不同的灯往后退
-  vec3 outside(vec3 p,vec3 rd){ vec3 c=outC()*.010*(1.2-rd.y); for(int i=0;i<3;i++){ float X=3.+5.*float(i*i)+1.,t=(X-1.5)/max(abs(rd.x),.05); vec3 q=p+rd*t; float cs=2.3+2.*float(i),z=(q.z-k3*1.)/cs,id=floor(z); float r=h21(vec2(id,float(i)+sign(rd.x)*3.)); vec2 v=vec2((fract(z)-.5)*cs/(1.+.55*float(2-i)),q.y-(.2+1.5*(r-.4)*float(i+1)*.6)); float R=.05+.05*float(i); c+=mix(outC(),vec3(1.,.9,.75),r*.6)*step(.25,r)*(smoothstep(R,R*.4,length(v))*3.+.05/(dot(v,v)*6.+.12))*exp(-t*.02); } return c; }
-  vec3 shade(vec3 p,vec3 n,vec3 rd,bool full){ float x=abs(p.x); vec3 LC=mode<.5?vec3(1.,.70,.36):vec3(.74,.88,1.);
-    if(x>1.455&&p.z<18.){ vec2 g=vec2(p.z*1.,p.y); vec3 c=outside(p,rd); if(k2>.01){ float u=g.x*1.-g.y*.55,s=vn(vec2(u*95.,g.y*3.+time*2.3))*vn(vec2(u*31.+4.,g.y*1.3+time*1.1)),dr=vn(g*95.+3.)*vn(g*41.); c=c*(1.+.5*k2*(vn(g*30.)-.5))+outC()*k2*(smoothstep(.42,.70,s)*.075+smoothstep(.52,.72,dr)*.10); } return c+LC*k1*.012; }
-    vec3 alb=vec3(.42,.43,.42); float ref=.0; float bay=mod(p.z,6.6); bool dr=bay>4.4;
-    if(p.y<-1.33){ alb=vec3(.17,.18,.18)*(.75+.5*h21(floor(p.xz*90.))); ref=.35; if(dr&&x>.98) alb=mix(alb,vec3(.6,.46,.06),step(1.1,x)); }
-    else if(p.y<-.35&&x>.92&&!dr&&n.y+n.x*-sign(p.x)>.2&&p.y>-1.06){ float w=fract(p.z*7.),w2=vn(vec3(p*70.).xz+p.y*50.); alb=(mode<.5?vec3(.26,.07,.05):vec3(.05,.10,.30))*(.55+.8*w2); }
-    else if(length(vec2(x-.98,abs(bay-2.2)-1.98))<.03||length(vec2(x-.70,p.y-.70))<.03){ alb=vec3(.55); ref=.5; }
-    else if(abs(x-.70)<.1&&p.y>.30&&p.y<.7) alb=vec3(.72,.70,.62); else if(x>1.35) alb=dr?vec3(.34,.36,.38):vec3(.46,.46,.44);
-    if(p.y>.96){ float lz=abs(fract(p.z/2.2)-.5); if(abs(x-.42)<.065&&lz<.44){ float id=floor(p.z/2.2); float fl=h21(vec2(id,3.))<.2?.25+.5*step(.4,h21(vec2(floor(time*11.),id))):1.; return LC*2.6*k1*fl; } }
-    vec3 c=vec3(0.); for(int i=0;i<2;i++){ vec2 l=vec2(i==0?.42:-.42,.93)-p.xy; float d=length(l)+.04; c+=LC*k1*max(dot(n.xy,l/d),0.)/d*.42; } c+=LC*k1*.035;
-    // 外面的灯一道道扫进来：穿过车窗才照得到
-    for(int i=0;i<4;i++){ float sd=i<2?1.:-1.,zl=mod(k3+float(i)*4.9+(i<2?0.:2.2),19.6)-1.5; vec3 L=vec3(sd*3.0,1.05,zl),v=L-p; float tt=(sd*1.42-p.x)/v.x; vec3 q=p+v*tt; float b2=mod(q.z,6.6),zr=mod(q.z,2.2)-1.1; float hole=b2>4.4?bx2(vec2(abs(zr)-.36,q.y-.12),vec2(.25,.44)):bx2(vec2(zr,q.y-.14),vec2(.88,.40)); float m=smoothstep(.05,-.05,hole)*step(0.,tt)*step(tt,1.); if(m<=0.) continue; float d2=dot(v,v); c+=outC()*m*max(dot(n,normalize(v)),0.)*15./(d2+1.)*(full?.35+.65*shad(p+n*.01,normalize(v),1.6,14.):1.); }
-    return alb*c+ref*.02*LC*k1; }
-  void main(){ vec3 rd=ray(.80),ro=vec3(0.); float t=mar(ro,rd,.25,24.,96,.92); vec3 p=rd*t,n=nrm(p,.0012*t+.0004); float a=occ(p,n); vec3 c=shade(p,n,rd,true)*(abs(p.x)>1.455?1.:mix(.25,1.,a));
-    if(p.y<-1.33||(abs(p.x)>1.455)){ vec3 n2=n; if(p.y<-1.33) n2=normalize(n+vec3(vn(p.xz*24.)-.5,0.,vn(p.xz*24.+7.)-.5)*.05); vec3 r=reflect(rd,n2); float t2=mar(p+n*.02,r,.02,14.,40,1.); vec3 q=p+n*.02+r*t2; float f=pow(1.-max(dot(-rd,n),0.),4.); c+=shade(q,nrm(q,.004),r,false)*(p.y<-1.33?.10+.45*f:.05+.40*f); }
-    c=mix(c,outC()*.02+vec3(.004),1.-exp(-t*.035)); fin(c*1.7); }`;
+  const CAR = BX + `uniform float k1,k2,k3; int gid; float stp;
+  void u(inout float d,float v,int id){ if(v<d){ d=v; gid=id; } }
+  float map(vec3 p){ float x=abs(p.x),y=p.y,cb=abs(mod(p.z+1.1,6.6)-3.3),zd=mod(p.z-2.2,6.6)-3.3,zw=cb-1.05,bz=cb-1.95; gid=0; float d=50.;
+    float win=bx2(vec2(zw,y-.17),vec2(.80,.33))-.09,dr=bx2(vec2(zd,y+.33),vec2(.70,1.02))-.03; float lean=max(0.,y-.15)*.10;
+    u(d,max(max(1.42-lean-x,-win),-dr),1); u(d,max(abs(win-.012)-.020,1.405-lean-x),2);
+    if(abs(zd)<.80){ float lf=bx2(vec2(abs(zd)-.36,y-.14),vec2(.17,.33))-.06; u(d,max(max(1.485-x,-lf),.007-abs(zd)),3); u(d,max(abs(lf-.008)-.012,1.478-x),2); u(d,1.515-x,4); } else u(d,1.465-lean-x,4);
+    u(d,y+1.35,5); float tr=bx2(vec2(x-.46,y-1.0),vec2(.090,.05)); u(d,max(.985-y,-tr),6); u(d,1.028-y,7); u(d,(1.985-x-y)*.707,8);
+    float sc=cos(p.z*12.888),h=.016*sc; u(d,max(bx2(vec2(x-1.20,y+.925-h*smoothstep(.98,1.12,x)),vec2(.205,.012))-.022,bz)*.9,9); u(d,max(bx2(vec2(x-1.375+(y+.62)*.10-h*.55,y+.655),vec2(.010,.280))-.020,bz)*.9,9); u(d,max(max(1.27-x,y+.99),bz-.02),10);
+    float pz=cb-2.03; u(d,bx(vec3(x-1.20,y+.52,pz),vec3(.20,.40,.006))-.006,11); u(d,length(vec2(x-.965,pz))-.0165,12); u(d,length(vec2(x-.74,y-.70))-.0135,12); float bk=mod(p.z,1.1)-.55; u(d,max(length(vec2(x-.74,bk))-.010,.70-y),12); 
+    { float id=clamp(floor(p.z/.3667),3.,49.),sz=p.z-(id+.5)*.3667; float sw=(.030*sin(time*2.7+id*.55)+.012*sin(time*4.3+id*2.1))*(.70-y)*2.; vec3 q=vec3(x-.74-sw*sign(p.x),y,sz); u(d,bx(q-vec3(0.,.595,0.),vec3(.0022,.095,.0125))-.001,13); vec2 v=vec2(abs(q.z),q.y-.425); float tri=max(v.x*.88+v.y*.48-.036,-v.y-.040); u(d,length(vec2(tri-.006,q.x))-.0068,14); u(d,bx(q-vec3(0.,.690,0.),vec3(.016,.020,.016))-.004,14); }
+    float gz=abs(p.z-19.3)-.34; if(gz<1.5) u(d,max(gz,-(bx2(vec2(p.x,y+.36),vec2(.60,.97))-.05)),1); u(d,39.-p.z,1); return d; }`+RM+`
+  vec3 outC(){ return mode<.5?vec3(1.,.50,.15):vec3(.55,.74,1.); } vec3 LCc(){ return mode<.5?vec3(1.,.74,.44):vec3(.86,.95,1.); }
+  float strip(vec3 p,vec3 r,float ro){ if(r.y<.02) return 0.; float t=(1.02-p.y)/r.y,xh=abs(p.x+r.x*t),z=(p.z+r.z*t)/1.65,lz=abs(fract(z)-.5),w=.008+ro*t; float id=floor(z); float fl=h21(vec2(id,3.))<.14?.35+.65*step(.35,h21(vec2(floor(time*12.),id))):1.; return smoothstep(.085+w,.085-w,abs(xh-.46))*smoothstep(.485+w*.3,.485-w*.3,lz)*fl/(1.+ro*t*9.); }
+  vec3 outside(vec3 p,vec3 rd){ vec3 c=outC()*.006*(1.3-rd.y); for(int i=0;i<3;i++){ float X=2.6+4.*float(i*i),t=X/max(abs(rd.x),.05); vec3 q=p+rd*t; float cs=2.9+2.3*float(i),z=(q.z-k3)/cs,id=floor(z),r=h21(vec2(id,float(i)+sign(rd.x)*3.)); vec2 v=vec2((fract(z)-.5)*cs/(3.2-.7*float(i)),q.y-(.1+1.4*(r-.4)*float(i+1)*.6)); float R=.018+.026*float(i); c+=mix(outC(),vec3(1.,.86,.66),r*.6)*step(.32,r)*(smoothstep(R*1.6,R*.3,length(v))*2.6+.010/(dot(v,v)*7.+.05))*exp(-t*.025); } return c; }
+  // 海报：旧照片一样的明暗，加几行小字的痕迹
+  vec3 post(vec2 u,float id){ float k=h21(vec2(id,5.)); vec3 a=mix(vec3(.62,.60,.54),vec3(.20,.27,.34),step(.5,k)); float im=fbm(u*vec2(3.2,2.)+id*3.7),hz=.30+.3*h21(vec2(id,9.)); vec3 ph=mix(vec3(.10,.12,.14),vec3(.62,.58,.50),smoothstep(hz-.12,hz+.35,u.y+.35*(im-.5)))*(.6+.8*im); vec3 c=k>.32&&u.x<.60?ph:a; float ln=step(.62,fract(u.y*9.))*step(.67,u.x)*step(u.x,.72+.20*h21(vec2(floor(u.y*9.),id)))*step(.22,u.y)*step(u.y,.72); return mix(c,k>.5?vec3(.62):vec3(.14),ln*.7); }
+  vec3 shade(vec3 p,vec3 n,vec3 rd,int id,bool full){ float x=abs(p.x); vec3 LC=LCc()*k1; float cb=abs(mod(p.z+1.1,6.6)-3.3),zd=mod(p.z-2.2,6.6)-3.3; vec3 r=reflect(rd,n);
+    if(id==4){ vec3 c=outside(p,rd); if(k2>.01){ vec2 g=p.zy; float uu=g.x-g.y*.6,sk=vn(vec2(uu*120.,g.y*2.4+time*2.6))*vn(vec2(uu*37.+4.,g.y*1.2+time*1.2)),b=vn(g*120.+3.)*vn(g*52.); c=c*(1.+.9*k2*(vn(g*46.)-.45))+outC()*k2*(smoothstep(.44,.72,sk)*.05+smoothstep(.56,.74,b)*.055); } float ed=vn(p.zy*3.); return c+LC*.006*ed; }
+    if(id==7){ float z=p.z/1.65,lz=abs(fract(z)-.5),i0=floor(z),fl=h21(vec2(i0,3.))<.14?.35+.65*step(.35,h21(vec2(floor(time*12.),i0))):1.; return mix(vec3(.03),LC*3.1*fl*(.82+.18*smoothstep(.09,.0,abs(x-.46))),smoothstep(.487,.480,lz)); }
+    vec3 alb=vec3(.4); float gl=.0,ro=.3; float dirt=fbm(p.zy*vec2(1.7,2.3)+x*3.); vec3 em=vec3(0.);
+    if(id==5){ float sp=h21(floor(p.xz*170.)); alb=vec3(.150,.155,.160)*(.78+.30*step(.72,sp)+.12*sp)*(.72+.45*fbm(p.xz*vec2(2.6,.8)))*(1.-.35*smoothstep(.75,1.25,x)); gl=.55; ro=.05+.10*fbm(p.xz*7.); if(abs(zd)<.74&&x>1.16){ alb=x>1.24?vec3(.30,.31,.32)*(.8+.3*step(.5,fract(x*42.))):vec3(.50,.36,.05); } float wr=exp(-x*x*5.); alb*=1.-.16*wr; }
+    else if(id==1){ alb=vec3(.50,.50,.475); gl=.16; ro=.12; float sm=min(abs(cb-2.28),cb); alb*=1.-.55*smoothstep(.007,.002,sm); alb*=1.-.5*smoothstep(.006,.002,abs(p.y+.32)); if(p.y<-.32) alb*=.80; if(p.z>18.8&&p.z<19.8) alb=vec3(.10,.105,.11);
+      if(x>1.0&&abs(zd)<.62&&p.y>.775&&p.y<.875){ alb=vec3(.02); float q=(zd+.62)/1.24*13.,f=fract(q)-.5; float ds=length(vec2(f*.095,(p.y-.815))); float on=step(floor(q),4.); em=mix(vec3(.10,.85,.40),vec3(1.,.22,.10),step(3.5,floor(q))*on)*(smoothstep(.010,.006,ds)*(on>.5?1.:.18)+smoothstep(.0035,.001,abs(p.y-.815))*.25)*.9; } }
+    else if(id==2){ alb=vec3(.018); gl=.12; ro=.2; }
+    else if(id==3){ float br=vn(vec2(p.z*260.,p.y*3.)); alb=vec3(.36,.37,.385)*(.86+.22*br); gl=.42; ro=.16; alb=mix(alb,vec3(.02),smoothstep(.016,.011,abs(zd))); }
+    else if(id==6){ alb=vec3(.52,.52,.50); gl=.10; ro=.2; if(x<.24){ float sl=abs(fract(p.x/.030)-.5); alb*=mix(.16,.75,smoothstep(.20,.34,sl)); alb*=1.-.7*smoothstep(.488,.496,abs(fract(p.z/1.1)-.5)); } alb*=1.-.5*smoothstep(.494,.498,abs(fract(p.z/3.3)-.5)); }
+    else if(id==8){ alb=vec3(.48,.48,.46); gl=.14; ro=.14; float cz=p.z/.94,i0=floor(cz)+100.*step(0.,p.x); vec2 q=vec2(fract(cz),(p.y-.605)/.32); if(p.x<0.) q.x=1.-q.x; vec2 f=vec2((q.x-.06)/.88,q.y); if(abs(zd)>.9&&f.x>0.&&f.x<1.&&f.y>0.&&f.y<1.){ bool in1=f.x>.02&&f.x<.98&&f.y>.05&&f.y<.95; alb=in1?post(f,i0)*.42:vec3(.30,.31,.32); gl=.22; ro=.05; } }
+    else if(id==9){ float sc=cos(p.z*12.888); alb=(mode<.5?vec3(.165,.028,.020):vec3(.024,.050,.120))*(.85+.25*dirt); alb*=1.-.55*smoothstep(-.986,-.999,-sc*1.); gl=.42; ro=.075+.06*vn(p.zy*30.); alb=mix(alb,alb*1.5+.02,.35*smoothstep(.5,.8,fbm(p.zx*vec2(5.,9.)))); }
+    else if(id==10){ float br=vn(vec2(p.y*240.,p.z*3.)); alb=vec3(.22,.225,.235)*(.85+.25*br); gl=.35; ro=.2; if(p.y<-1.08&&p.y>-1.24) alb*=mix(.22,1.,smoothstep(.2,.3,abs(fract(p.z/.034)-.5))); }
+    else if(id==11){ alb=mix(vec3(.30,.33,.34),vec3(.20,.23,.24),smoothstep(-.4,.1,p.y)); gl=.45; ro=.035; }
+    else if(id==12){ alb=vec3(.42,.43,.44); gl=.95; ro=.10; }
+    else if(id==13){ alb=vec3(.10,.10,.105); gl=.05; } else if(id==14){ alb=mode<.5?vec3(.62,.58,.48):vec3(.66,.67,.66); gl=.35; ro=.08; }
+    if(id!=5) alb*=.72+.42*dirt; alb*=1.-.35*smoothstep(-.95,-1.35,p.y)*step(1.3,x);
+    vec3 c=vec3(0.); for(int i=0;i<2;i++){ vec3 L=vec3(i==0?.46:-.46,.97,p.z)-p; float d=length(L)+.05; vec3 l=L/d; float nl=max(dot(n,l),0.); if(nl>0.) c+=LC*nl/d*.50*(full?mix(.12,1.,shad(p+n*.010,l,d-.09,7.)):.8); } c+=LC*(.050+.030*n.y);
+    for(int i=0;i<4;i++){ float sd=i<2?1.:-1.,zl=mod(k3+float(i)*4.9+(i<2?0.:2.2),19.6)-1.5; vec3 L=vec3(sd*3.0,1.05,zl),v=L-p; float tt=(sd*1.42-p.x)/v.x; vec3 q=p+v*tt; float b2=abs(mod(q.z+1.1,6.6)-3.3); float hole=min(bx2(vec2(b2-1.05,q.y-.17),vec2(.80,.33))-.06,bx2(vec2(abs(3.3-b2)-.36,q.y-.14),vec2(.17,.33))-.05); float m=smoothstep(.03,-.03,hole)*step(0.,tt)*step(tt,1.); if(m<=0.) continue; float d2=dot(v,v); c+=outC()*m*max(dot(n,normalize(v)),0.)*(mode<.5?17.:12.)/(d2+1.)*(full?.10+.90*shad(p+n*.01,normalize(v),1.6,22.):1.); }
+    float fr=gl*(.05+.95*pow(1.-max(dot(-rd,n),0.),5.))+gl*.10; vec3 sp=LCc()*k1*3.0*strip(p,r,ro)*fr*(id==12||id==3||id==10?3.2:1.5); if(id==12){ sp+=LCc()*k1*.16*(.5+.5*r.y)+outC()*.020; } return alb*c+sp+em; }
+  void main(){ vec3 rd=ray(.84),ro=vec3(.13,.02,0.); float t=mar(ro,rd,.3,40.,220,.82); vec3 p=ro+rd*t; map(p); int id=gid; vec3 n=nrm(p,.0008*t+.0004); float a=occ(p,n); vec3 c=shade(p,n,rd,id,true)*(id==4||id==7?1.:mix(.16,1.,a));
+    if(id==4||id==5||id==11){ vec3 n2=n; float jt=h21(uv*res+fract(time*3.7)*91.)-.5; if(id==5){ float w=.010+.016*fbm(p.xz*4.); n2=normalize(n+vec3((vn(p.xz*13.)-.5)*.009+jt*w,0.,(vn(p.xz*13.+7.)-.5)*.009+jt*w*2.)); } vec3 r=reflect(rd,n2),o1=p+n*.012; float t2=mar(o1,r,.02,22.,54,1.); vec3 q=o1+r*t2; map(q); int i2=gid; float f=pow(1.-max(dot(-rd,n),0.),5.); vec3 rc=shade(q,nrm(q,.003),r,i2,false); c+=rc*(id==5?(.050+.50*f)*(.55+.6*fbm(p.xz*vec2(3.,1.))):id==4?(.095+.75*f):(.05+.5*f)); }
+    c=mix(c,LCc()*k1*.05+outC()*.004,1.-exp(-t*.016)); fin(c*1.75); }`;
   // 隧道里一圈圈灯管：最近的一圈是现在的声音，越远越早
   const EQ = SH + `uniform vec4 hist[120]; const float R=3.05,CY=.15,FL=-2.15;
   float hs(int r,int b){ int i=r*20+b; return hist[i/4][i%4]; }
