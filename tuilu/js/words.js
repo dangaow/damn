@@ -104,12 +104,17 @@ function overWater(g, t, e) {
 const isCho = t => (t >= T.cho1 - .3 && t < T.v2 - .25) || (t >= T.cho2 - .2 && t < T.outro + 1);
 function lineNow(t) { const i = D.lyrics.findLastIndex(l => t >= l.words[0].t - .22); if (i < 0) return null; const l = D.lyrics[i], w = l.words, last = w.at(-1), end = Math.max(last.e, last.t + .5) + (isCho(last.t) ? 1.4 : .35); return t > end ? null : { l, w, end }; }
 // 字幕：唱到哪个字，哪个字亮
+const lineEnd = l => Math.max(l.words.at(-1).e, l.words.at(-1).t + .5) + .35;
 function subtitle(g, t) {
   if (isCho(t)) return;
-  const i = D.lyrics.findLastIndex(l => t >= l.words[0].t - .22); if (i < 0) return; const l = D.lyrics[i], w = l.words, last = w.at(-1), end = Math.max(last.e, last.t + .5) + .35; if (t > end) return;
-  const sh = !!shotAt(t), s = sh ? 44 : 34, gap = sh ? 12 : 6, a = clamp((t - w[0].t + .22) / .15) * clamp((end - t) / .25), y = H - (sh ? 108 : 74), cx = W / 2;
+  if (!shotAt(t)) { // 轨道场景：字幕后面垫一层柔和的暗，不被地上的大字压住；跟着整句走，不逐句闪
+    let m = 0; for (const l of D.lyrics) if (!isCho(l.words[0].t)) m = Math.max(m, clamp((t - l.words[0].t + .8) / .6) * clamp((lineEnd(l) + .6 - t) / .6));
+    if (m > 0) { m = m * m * (3 - 2 * m); const gr = g.createLinearGradient(0, H - 270, 0, H); for (const [o, a] of [[0, 0], [.35, .22], [.62, .66], [1, .80]]) gr.addColorStop(o, `rgba(2,4,10,${a * m})`); g.fillStyle = gr; g.fillRect(0, H - 270, W, 270); }
+  }
+  const i = D.lyrics.findLastIndex(l => t >= l.words[0].t - .22); if (i < 0) return; const l = D.lyrics[i], w = l.words, end = lineEnd(l); if (t > end) return;
+  const sh = !!shotAt(t), s = sh ? 44 : 38, gap = sh ? 12 : 8, a = clamp((t - w[0].t + .22) / .15) * clamp((end - t) / .25), y = H - (sh ? 108 : 74), cx = W / 2;
   g.font = `400 ${s}px "Noto Serif SC"`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; if (sh) { const gr = g.createLinearGradient(0, H - 300, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.55, `rgba(0,0,0,${.62 * a})`); gr.addColorStop(1, `rgba(0,0,0,${.78 * a})`); g.fillStyle = gr; g.fillRect(0, H - 300, W, 300); } let n = l.text.length, x = cx - (n * (s + gap) - gap - (l.text.split(' ').length - 1) * s * .5) / 2, k = 0; g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 8;
-  for (const c of l.text) { if (c === ' ') { x += s * .5 + gap; continue; } g.fillStyle = `rgba(244,247,242,${a * lerp(.42, .98, clamp((t - w[k].t + .02) / .08))})`; g.fillText(c, x, y); x += s + gap; k++; } g.shadowBlur = 0;
+  for (const c of l.text) { if (c === ' ') { x += s * .5 + gap; continue; } g.fillStyle = `rgba(244,247,242,${a * lerp(sh ? .42 : .56, .98, clamp((t - w[k].t + .02) / .08))})`; g.fillText(c, x, y); x += s + gap; k++; } g.shadowBlur = 0;
 }
 function title(g, t) {
   const a = seg(t, 12.6, 13.4) * (1 - seg(t, 18, 19.6)); if (a <= 0) return; g.textAlign = 'center'; g.textBaseline = 'middle';
