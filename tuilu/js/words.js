@@ -41,19 +41,17 @@ function signs(g, t, e) {                                                       
 }
 function board(g, a, b, al, txt) { const w = Math.hypot(b[0] - a[0], b[1] - a[1]), h = w * .4; g.save(); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); g.globalAlpha = clamp(al); g.fillStyle = 'rgb(30,215,120)'; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = 'rgb(235,255,240)'; g.font = `900 ${h * .56}px "Noto Sans SC"`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, h * .03); g.restore(); }
 function specAt(t, band) { const i = (t - D.spec0) * 30, k = Math.floor(i); if (k < 0 || k >= D.spec.length - 1) return 0; return lerp(D.spec[k][band], D.spec[k + 1][band], i - k); }
-// 铁轨场：不停分出去、并回来；「频谱」时整片铁轨跟着声音起伏；「锁链」时两根主轨变成链条
+// 铁轨场：不停分出去、并回来；「锁链」时两根主轨变成链条
 function yard(g, t, e) {
   if (!e.blue) return; const p = travel(t), rev = t >= T.back, grow = rev ? 1 : clamp((t - T.v2) / 22), N = Math.round(lerp(2, 9, grow)); g.lineCap = 'round';
   const RG = e.sig > .5 ? [60, 255, 150] : e.fire > .05 ? [255, lerp(200, 110, e.fire) | 0, lerp(255, 30, e.fire) | 0] : [225, 235, 255].map((v, i) => Math.min(255, v * lerp(1, e.season[i], .7)) | 0);
-  const line = (fx, w0, band) => { let a = null; for (let z = 1.6; z < 120; z *= e.spec ? 1.035 : 1.055) {
-    const lift = e.spec ? e.spec * 2.6 * Math.pow(specAt(t - z * .022, band), 1.6) * Math.min(1, z / 5) : 0, b = proj(fx(p - z), GEO.floor + .02 + lift, z, e);
-    if (a && b) { const gl = Math.pow(1 - Math.abs((((p - z) % GAP + GAP) % GAP) / GAP - .5) * 2, 2); g.lineWidth = Math.max(.8, w0 * b[2]); g.strokeStyle = `rgba(${RG.map(v => v * lerp(.55, 1, Math.max(gl, lift)) | 0)},${.8 * Math.exp(-z * .022)})`; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } a = b; } };
+  const line = (fx, w0, band) => { let a = null; for (let z = 1.6; z < 120; z *= 1.055) {
+    const b = proj(fx(p - z), GEO.floor + .02, z, e);
+    if (a && b) { const gl = Math.pow(1 - Math.abs((((p - z) % GAP + GAP) % GAP) / GAP - .5) * 2, 2); g.lineWidth = Math.max(.8, w0 * b[2]); g.strokeStyle = `rgba(${RG.map(v => v * lerp(.55, 1, gl) | 0)},${.8 * Math.exp(-z * .022)})`; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); } a = b; } };
   for (let i = 0; i < N * 2; i++) { const side = i % 2 ? 1 : -1, k = Math.floor(i / 2) + 1, per = 34 + 9 * hash(i), off = hash(i + 40) * per;
     const cx = w => { const u = ((w + off) % per + per) % per / per, s = ease(u * 3) - ease(u * 3 - 2); return side * ((k - 1) * 2.9 + 2.9 * s); };
     line(w => cx(w) - .74, .045, (i * 2) % 20); line(w => cx(w) + .74, .045, (i * 2 + 1) % 20);
-    if (e.grid > .02) for (let n = Math.floor(p / GAP); n > p / GAP - 9; n--) { const z = p - n * GAP + 3.5, b = z > 1.6 && proj(cx(p - z), GEO.floor + .02, z, e); if (!b || b[2] < 9) continue;                              // 节点和坐标：想把未来算尽
-      const r = b[2] * .20; g.globalAlpha = e.grid; g.fillStyle = 'rgba(8,16,70,.9)'; g.strokeStyle = 'rgba(235,242,255,.95)'; g.lineWidth = Math.max(1, r * .25); g.beginPath(); g.ellipse(b[0], b[1], r * 1.5, r * (e.y > 4 ? 1.2 : .55), 0, 0, 7); g.fill(); g.stroke();
-      g.fillStyle = 'rgba(235,242,255,.9)'; g.font = `${clamp(b[2] * .34, 11, 34)}px "Space Mono"`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText((hash(n * 31 + i) * 1000).toFixed(t < LT(LI('一起走进')) ? 3 : 0).padStart(3, '0'), b[0] + r * 2, b[1] - r); g.globalAlpha = 1; } }
+  }
   if (e.chain > .02) for (const sx of [-.74, .74]) for (let k = Math.floor(p / .42), i = 0; i < 90; i++, k--) { const z = p - k * .42, a = z > 1.2 && proj(sx, GEO.floor + .14, z, e), b = z > 1.2 && proj(sx, GEO.floor + .14, z + .40, e); if (!a || !b) continue;   // 锁链
       const dx = b[0] - a[0], dy = b[1] - a[1], ln = Math.hypot(dx, dy) * .72, wd = a[2] * (k % 2 ? .13 : .045); g.save(); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); g.rotate(Math.atan2(dy, dx)); g.globalAlpha = e.chain * Math.exp(-z * .05); g.strokeStyle = '#eef3ff'; g.lineWidth = Math.max(1, a[2] * .055); g.beginPath(); g.ellipse(0, 0, ln, wd, 0, 0, 7); g.stroke(); g.restore(); }
   for (let n = Math.floor(p / GAP) + 1; n > p / GAP - 14; n--) { const z = p - n * GAP; if (z < .6) continue; post(g, z, e, `rgba(6,10,34,${Math.exp(-z * .012)})`, .11); }
@@ -67,12 +65,26 @@ function thread(g, t, e) {
   const draw = (za, drop, al) => { g.beginPath(); let on = 0; for (let i = 0; i <= 60; i++) { const f = i / 60, z = za * Math.pow(z1 / za, f), b = proj(.10 * (1 - f) * Math.sin(f * 5 + t * 1.3) + (t < CUT ? .02 * Math.sin(t * 40 + f * 20) * seg(t, CUT - 1.4, CUT) : drop * .8 * Math.sin(f * 6)), -.75 + e.y * (1 - f) + 1.0 * f + .5 * Math.sin(f * 3.14) - drop * (1 - f) * 2.6, z, e); if (!b) continue; on++ ? g.lineTo(b[0], b[1]) : g.moveTo(b[0], b[1]); } g.strokeStyle = `rgba(235,245,235,${al})`; g.lineWidth = 2.6; g.stroke(); };
   if (t < CUT) draw(1.1, 0, .9); else if (k < 1) draw(1.1 + k * k * z1 * .8, k * k, .9 * (1 - k));
 }
-// 灰烬 / 雨 / 四季
+// 沿线的电线杆：两边各三根线，唱到「斩」从中间断开，荡下去
+const SNAP = WT(D.lyrics.findLastIndex(l => l.text.startsWith('只是锁链')), 6);
+function poles(g, t, e) {
+  if (!e.wire) return; const DZ = 8, Y = [2.75, 2.75, 2.05], XO = [-.75, .75, .55], u = Math.max(0, t - SNAP); g.lineCap = 'round';
+  for (let n = 9; n >= 0; n--) for (const sd of [-1, 1]) { const z = 3.2 + n * DZ, x = sd * 4.1, fog = Math.exp(-z * .012), ln = (a, b, w, col) => { const p = proj(...a, e), q = proj(...b, e); if (!p || !q) return; g.strokeStyle = col; g.lineWidth = Math.max(1, w * p[2]); g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke(); }, col = `rgba(3,7,9,${.35 + .65 * fog})`;
+    ln([x, GEO.floor, z], [x, 3.15, z], .15, col); ln([x - .95, 2.72, z], [x + .95, 2.72, z], .09, col); ln([x, 2.0, z], [x + .7 * sd, 2.0, z], .07, col); ln([x - .55, 2.72, z], [x, 2.25, z], .04, col); ln([x + .55, 2.72, z], [x, 2.25, z], .04, col);
+    for (let j = 0; j < 3; j++) { const wx = x + (j < 2 ? XO[j] : XO[j] * sd); ln([wx, Y[j] - .02, z], [wx, Y[j] + .14, z], .05, col);
+      const hang = (z0, dir) => { const dl = u - .03 * n - .05 * j, k = clamp(dl / .75), ph = Math.PI / 2 * k * k + (dl > .75 ? .38 * Math.sin((dl - .75) * 4.6) * Math.exp(-(dl - .75) * 1.1) : 0); g.beginPath(); let on = 0; for (let i = 0; i <= 14; i++) { const s = i / 14 * DZ / 2, cv = s * s * .035 * (1 - k), zz = z0 + dir * s * Math.cos(ph), yy = Math.max(GEO.floor, Y[j] - s * Math.sin(ph) - (dl > 0 ? cv : 0) - (dl <= 0 ? .55 * (1 - Math.pow(1 - s / (DZ / 2), 2)) + .02 * Math.sin(t * 2.2 + n + j) * s : .55 * (1 - k) * (1 - Math.pow(1 - s / (DZ / 2), 2)))), p = zz > .35 && proj(wx, yy, zz, e); if (!p) continue; on++ ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } const p = proj(wx, Y[j], Math.max(z0 + dir * 2, .8), e); g.strokeStyle = `rgba(4,8,10,${.3 + .7 * fog})`; g.lineWidth = clamp(.035 * (p ? p[2] : 100), 1, 5); g.stroke(); };
+      hang(z, 1); hang(z, -1); } }
+}
+// 灰烬 / 土 / 四季
 function bits(g, t, e) {
   const each = (n, fn, L = 26) => { for (let i = 0; i < n; i++) { const z = ((e.p + hash(i) * L * 7) % L + L) % L + 2.6; fn(i, z); } };
-  if (e.ash > .02) each(900, (i, z) => { const b = proj((hash(i + 900) - .5) * 5 + .3 * Math.sin(t * 2 + i), -2 + ((hash(i + 500) * 4.4 + t * (.5 + hash(i) * .7)) % 4.4), z, e); if (!b) return; const fl = .5 + .5 * Math.sin(t * 9 + i * 7), r = (.005 + .014 * hash(i + 77)) * b[2]; g.fillStyle = i % 3 ? `rgba(255,${120 + 90 * fl | 0},40,${e.ash * (.35 + .65 * fl)})` : `rgba(120,116,110,${e.ash * .8})`; g.save(); g.translate(b[0], b[1]); g.rotate(i + t); g.fillRect(-r, -r * .6, r * 2, r * 1.2); g.restore(); });
-  if (e.rain > .02) { g.lineCap = 'butt'; each(620, (i, z) => { const x = (hash(i + 900) - .5) * 26, y = 9 - ((hash(i + 500) * 12 + t * 15) % 12), a = proj(x, y, z, e), b = proj(x + .05, y + .75, z, e); if (!a || !b) return; g.strokeStyle = `rgba(190,212,255,${e.rain * .55 * Math.exp(-z * .05)})`; g.lineWidth = Math.max(.8, .012 * a[2]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); });
-    each(130, (i, z) => { const k = (t * 2.4 + hash(i + 3)) % 1, b = proj((hash(i + 60) - .5) * 14, GEO.floor, z, e); if (!b) return; g.strokeStyle = `rgba(200,220,255,${e.rain * .6 * (1 - k) * Math.exp(-z * .06)})`; g.lineWidth = 1.4; g.beginPath(); g.ellipse(b[0], b[1], k * .4 * b[2], k * .10 * b[2], 0, 0, 7); g.stroke(); }); }
+  if (e.ash > .02) each(900, (i, z) => { const b = proj((hash(i + 900) - .5) * 5 + .3 * Math.sin(t * 2 + i), -2 + ((hash(i + 500) * 4.4 + t * (.5 + hash(i) * .7)) % 4.4), z, e); if (!b) return; const fl = .5 + .5 * Math.sin(t * 9 + i * 7), r = (.005 + .014 * hash(i + 77)) * b[2]; g.fillStyle = e.cold > .1 ? `rgba(205,222,255,${e.ash * (.25 + .5 * fl)})` : i % 3 ? `rgba(255,${120 + 90 * fl | 0},40,${e.ash * (.35 + .65 * fl)})` : `rgba(120,116,110,${e.ash * .8})`; g.save(); g.translate(b[0], b[1]); g.rotate(i + t); g.fillRect(-r, -r * .6, r * 2, r * 1.2); g.restore(); });
+  if (e.leak > .02) { g.lineCap = 'round'; const n1 = Math.floor(e.p / 3.5);                  // 漏水：一道道水帘挂在隧道里，车退过去
+    for (let c = 11; c >= 0; c--) { const wz = (n1 - c) * 3.5 + 1.2, z = e.p - wz; if (z < 1.1) continue; const cx = (hash(n1 - c + 70) - .5) * 2.6, wd = .35 + .9 * hash(n1 - c + 90), fog = Math.exp(-z * .05), lit = .35 + .65 * Math.pow(Math.abs(((wz / GAP) % 1 + 1) % 1 - .5) * 2, 2);
+      for (let i = 0; i < 110; i++) { const x = cx + (hash(i * 7 + (n1 - c) * 13) - .5) * 2 * wd; if (Math.abs(x) > 2.5) continue; const top = .15 + Math.sqrt(Math.max(0, 9.1 - x * x)), v = 1.5 + .7 * hash(i + 3), k = (t * v + hash(i * 3 + c)) % 1, y0 = top - (top - GEO.floor) * k * k, len = .10 + 1.0 * k, a = proj(x, y0, z, e), b = proj(x, Math.min(top, y0 + len), z, e); if (!a || !b) continue;
+        g.strokeStyle = `rgba(255,${214 + 20 * hash(i) | 0},${160 + 40 * hash(i) | 0},${e.leak * fog * lit * (.24 + .6 * hash(i + 50))})`; g.lineWidth = Math.max(.7, (.004 + .010 * hash(i + 9)) * a[2]); g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
+        if (i % 3 === 0) { const s = (t * v + hash(i * 3 + c)) % 1, f = proj(x, GEO.floor + .02, z, e); if (f && s < .5) { g.strokeStyle = `rgba(255,224,170,${e.leak * fog * .5 * (1 - s * 2)})`; g.lineWidth = 1.2; g.beginPath(); g.ellipse(f[0], f[1], s * .5 * f[2], s * .13 * f[2], 0, 0, 7); g.stroke(); } } } } }
+  if (e.soil > .02) each(1100, (i, z) => { const v = 2.2 + 2.6 * hash(i + 31), b = proj((hash(i + 900) - .5) * 5, 2.4 - ((hash(i + 500) * 4.6 + t * v) % 4.6), z, e); if (!b) return; const r = (.008 + .034 * Math.pow(hash(i + 77), 3)) * b[2]; g.fillStyle = `rgba(${150 - 60 * hash(i) | 0},${104 - 44 * hash(i) | 0},${62 - 30 * hash(i) | 0},${e.soil * .95})`; g.fillRect(b[0] - r, b[1] - r, r * 2, r * 2 + v * .018 * b[2]); });
   if (e.snow) { const C = [['255,190,215', .07, .9], ['150,255,170', .035, .3], ['255,170,60', .10, 1.6], ['255,255,255', .04, .7]][e.sq];                      // 花瓣 / 萤火 / 落叶 / 雪
     each(330, (i, z) => { const b = proj((hash(i + 900) - .5) * 18 + Math.sin(t * 1.5 + i) * .5, 5 - ((hash(i + 500) * 7.5 + t * C[2]) % 7.5), z, e); if (!b) return; const r = C[1] * b[2]; g.fillStyle = `rgba(${C[0]},${.95 * Math.exp(-z * .05)})`; g.save(); g.translate(b[0], b[1]); g.rotate(i + t * 2); g.beginPath(); g.ellipse(0, 0, r, r * (e.sq % 2 ? 1 : .45), 0, 0, 7); g.fill(); g.restore(); }); }
   if (e.ringOn > .02) for (let i = 0; i < 520; i++) {                                   // 引线烧过的地方，火星往上飘
@@ -95,8 +107,8 @@ function lineNow(t) { const i = D.lyrics.findLastIndex(l => t >= l.words[0].t - 
 function subtitle(g, t) {
   if (isCho(t)) return;
   const i = D.lyrics.findLastIndex(l => t >= l.words[0].t - .22); if (i < 0) return; const l = D.lyrics[i], w = l.words, last = w.at(-1), end = Math.max(last.e, last.t + .5) + .35; if (t > end) return;
-  const cho = (t >= T.cho1 - .5 && t < T.v2 - .3) || t >= T.cho2 - .5, s = cho ? 46 : 34, gap = cho ? 14 : 6, a = clamp((t - w[0].t + .22) / .15) * clamp((end - t) / .25), y = cho ? H * .22 : H - 74, cx = t >= T.cho2 - .5 ? W * .40 : W / 2;
-  g.font = `400 ${s}px "Noto Serif SC"`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; let n = l.text.length, x = cx - (n * (s + gap) - gap - (l.text.split(' ').length - 1) * s * .5) / 2, k = 0; g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 8;
+  const sh = !!shotAt(t), s = sh ? 44 : 34, gap = sh ? 12 : 6, a = clamp((t - w[0].t + .22) / .15) * clamp((end - t) / .25), y = H - (sh ? 108 : 74), cx = W / 2;
+  g.font = `400 ${s}px "Noto Serif SC"`; g.textAlign = 'left'; g.textBaseline = 'alphabetic'; if (sh) { const gr = g.createLinearGradient(0, H - 300, 0, H); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.55, `rgba(0,0,0,${.62 * a})`); gr.addColorStop(1, `rgba(0,0,0,${.78 * a})`); g.fillStyle = gr; g.fillRect(0, H - 300, W, 300); } let n = l.text.length, x = cx - (n * (s + gap) - gap - (l.text.split(' ').length - 1) * s * .5) / 2, k = 0; g.shadowColor = 'rgba(0,0,0,.75)'; g.shadowBlur = 8;
   for (const c of l.text) { if (c === ' ') { x += s * .5 + gap; continue; } g.fillStyle = `rgba(244,247,242,${a * lerp(.42, .98, clamp((t - w[k].t + .02) / .08))})`; g.fillText(c, x, y); x += s + gap; k++; } g.shadowBlur = 0;
 }
 function title(g, t) {

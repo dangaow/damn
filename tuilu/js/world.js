@@ -29,64 +29,50 @@ const P_MOUTH = travel(T.cho1);
 const SOD = [1, .56, .17], ICE = [.55, .72, 1], RED = [1, .16, .06], GRN = [.10, 1, .52], WHT = [1, .95, .86];
 const mix3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k));
 const L0 = {}; const at = s => L0[s] ??= LI(s);
+const WIRE = [T.cho2 + 6.4, T.cho2 + 12.8];                                            // 第二段副歌「锁链太吵，斩断了我的丝线」：沿线的电线杆
 function env(t) {
   const p = travel(t), kick = hitOf(D.kicks, t, 9), snare = hitOf(D.snares, t, 12), e = {
-    t, p, mouth: -1, bend: .0017 * Math.sin(t * .13) + .0012 * Math.sin(t * .31), lampK: 1, dead: 0, ring: 0, ringOn: 0, ringR: 11.5, blue: 0, dawn: 0, hit: 0, row: 0, out: 0,
-    lampC: SOD, R: 3.05, wet: 0, flood: 0, fire: 0, fireZ: -99, sig: 0, dim: 1, ash: 0, rain: 0, snow: 0, spec: 0, chain: 0, photo: 0, grid: 0, season: [1, 1, 1], pierce: 0, frame: 0,
-    x: 0, y: 0, pitch: 0, yaw: 0, roll: 0, f: .86, shake: 0 };
+    t, p, mouth: -1, bend: .0006 * Math.sin(t * .13), lampK: 1, dead: 0, ring: 0, ringOn: 0, ringR: 11.5, blue: 0, dawn: 0, hit: 0, row: 0, out: 0,
+    lampC: SOD, R: 3.05, wet: 0, flood: 0, fire: 0, fireZ: -99, sig: 0, dim: 1, ash: 0, snow: 0, chain: 0, cold: 0, soil: 0, leak: 0, lfar: 1e3, wire: 0, season: [1, 1, 1], pierce: 0, frame: 0,
+    x: 0, y: 0, pitch: 0, yaw: 0, roll: 0, f: .86 };
   const L = s => LT(at(s)), E = s => { const l = D.lyrics[at(s)].words; return l.at(-1).e; };
-  if (t < T.drop) { e.lampK = .15 + .85 * seg(t, 8, T.drop); e.dead = 1 - seg(t, 21, T.drop); e.bend *= seg(t, 14, T.drop); e.y = -1.1 * (1 - seg(t, 3, 12)); }
+  if (t < T.drop) { e.lampK = .15 + .85 * seg(t, 8, T.drop); e.dead = 1 - seg(t, 21, T.drop); e.bend *= seg(t, 14, T.drop); }
   if (t >= T.drop && t < T.cho1) {
-    e.hit = kick; e.f = .86 - .05 * kick; e.roll = .012 * snare * (lastAt(D.snares, t + .045) % 2 ? 1 : -1);
+    e.hit = kick; e.f = .86 - .03 * kick; e.dim *= 1 + .16 * snare;
     let a = L('在你视线里失踪'), b = L('任凭灰烬'), c = L('我想着过去');
     e.dim *= 1 - .93 * win(t, WT(at('在你视线里失踪'), 5), b, .05, .2);                     // 失踪：灯全灭，只剩字
     e.ash = win(t, b, c + .4, .2, .9); e.lampC = mix3(SOD, RED, .75 * e.ash); { const k = win(t, b, c + .7, 2.5, .7); e.dim *= 1 - .45 * k + .12 * k * Math.sin(t * 11) * Math.sin(t * 4.3); }
-    a = L('却与长夜相背'); b = L('我想看着你'); e.y -= 1.25 * win(t, c, b, .5, .5); e.pitch += .10 * win(t, c, b, .5, .5);           // 压到轨面
-    a = L('却喝下所有罪'); b = L('我想拥抱自己'); e.flood = win(t, a - .4, b + 1.2, .8, 1.2); e.y += .5 * e.flood;                   // 喝下：隧道灌满水
-    a = L('直到我崩溃'); b = L('直到在清醒中'); const br = win(t, a, b, .1, .1); e.shake = br; e.dim *= lerp(1, .25 + 1.1 * Math.pow(Math.sin((t - a) * Math.PI * 2.5), 2), br); e.roll += br * .11 * Math.sin((t - a) * 15);
+    a = L('却喝下所有罪'); b = L('我想拥抱自己'); e.flood = win(t, a - .4, b + 1.2, .8, 1.2);                  // 喝下：隧道灌满水
+    a = L('直到我崩溃'); b = L('直到在清醒中'); const br = win(t, a, b, .1, .1); e.dim *= lerp(1, .25 + 1.1 * Math.pow(Math.sin((t - a) * Math.PI * 2.5), 2), br);
     a = b; b = L('也只能一个人'); e.R -= .95 * win(t, a, b + .3, 2.4, .35);                                                                // 扼杀：隧道收紧
-    a = L('你会把我的那些'); b = L('是你把我燃烧'); e.roll += Math.PI * 2 * seg(t, a, b); e.lampC = mix3(e.lampC, ICE, .55 * win(t, a, b, .6, .5));   // 毁到梦里：整条隧道翻一圈
+    a = L('你会把我的那些'); b = L('是你把我燃烧'); { const k = win(t, a, b + .2, .5, .4); e.lampC = mix3(e.lampC, ICE, .8 * k); e.flood = Math.max(e.flood, k); e.ash = Math.max(e.ash, k); e.cold = k; }   // 毁到梦里：冷光，满地积水，碎屑飘着
     a = b; b = L('是你把我救赎'); const fi = win(t, a, b, .15, .6); e.lampC = mix3(e.lampC, RED, .8 * fi); e.fireZ = t > a && t < b + 1 ? 2 + (t - a) * 13 : -99; e.f -= .10 * fi;    // 燃烧：一圈火往后跑
-    a = b; b = L('只能不断认输'); const dn = win(t, a + .5, b, 1.6, .3); e.pitch -= .46 * dn; e.y += 1.3 * dn; e.dim *= 1 - .75 * seg(t, WT(at('是你把我救赎'), -2), b) * (1 - seg(t, b, b + .3));   // 推到土里：镜头往下栽，变黑
-    // 认输 / 忍住 / 不断忍住：两拍换一个机位，甩过去而不是跳过去
-    if (t >= b - .1 && t < 70.7) { const CP = [[0, 0, 0, 0, 0], [-1.3, 0, .14, 0, 0], [1.1, -.9, -.20, .16, -.10], [-.5, 1.2, .03, -.22, .16], [0, 0, 0, .42, 0], [-1.3, 0, .14, 0, 0], [0, 0, 0, 0, 0]], TM = [b, 64, 65.6, 67.2, 68.8, 70.4];
-      let v = CP[0]; TM.forEach((c0, i) => { const k = seg(t, c0 - .10, c0 + .24); v = v.map((x, j) => lerp(x, CP[i + 1][j], k)); }); e.y += v[0]; e.x += v[1]; e.pitch += v[2]; e.roll += v[3]; e.yaw += v[4]; }
-    a = L('指数飙升'); const up = seg(t, 70.4, 76); e.f -= .34 * up; e.lampC = mix3(e.lampC, mix3(RED, [1, .36, .12], seg(t, 74.4, 76.6)), .9 * seg(t, a, a + 1.5)); e.shake += up * .8; e.pierce = seg(t, WT(at('我没法去逃跑'), 8), T.cho1 - .1); e.dim *= 1 + up * .45;
+    a = b; b = L('只能不断认输'); const dn = win(t, a + .5, b, 1.6, .3); e.soil = dn; e.dim *= 1 - .75 * seg(t, WT(at('是你把我救赎'), -2), b) * (1 - seg(t, b, b + .3));   // 推到土里：土往下掉，灯一点点被埋住
+    a = L('忍住早已'); b = L('不断忍住'); e.leak = win(t, a, b + .4, .15, .5); e.flood = Math.max(e.flood, win(t, a - .2, b + .6, .5, .6)); e.dim *= 1 - .22 * e.leak;                                   // 流泪的眼：隧道顶上漏水
+    a = L('指数飙升'); const up = seg(t, 70.4, 76); e.f -= .34 * up; e.lampC = mix3(e.lampC, mix3(RED, [1, .36, .12], seg(t, 74.4, 76.6)), .9 * seg(t, a, a + 1.5)); e.pierce = seg(t, WT(at('我没法去逃跑'), 8), T.cho1 - .1); e.dim *= 1 + up * .45;
   }
   if (t >= T.cho1 && t < T.v2) {
     e.mouth = p - P_MOUTH + .6; e.bend *= 1 - seg(t, T.cho1, T.cho1 + 2); e.f = lerp(.52, .86, seg(t, T.cho1, T.cho1 + 1.8)); e.dim = lerp(1.5, 1, seg(t, T.cho1, T.cho1 + 1));
-    e.y = 2.2 * seg(t, 79, 92); e.pitch = -.045 * seg(t, 79, 92); const a = L('你在我的周围点燃了一圈引线'.slice(0, 6)); e.ringOn = t > a + .6 ? 1 : 0; e.ring = lerp(.14, 1, clamp((t - a - .6) / 6.6)); e.frame = win(t, T.cho1, 81, .05, 2.5);
+    e.y = 1.1; const a = L('你在我的周围点燃了一圈引线'.slice(0, 6)); e.ringOn = t > a + .6 ? 1 : 0; e.ring = lerp(.14, 1, clamp((t - a - .6) / 6.6)); e.frame = win(t, T.cho1, 81, .05, 2.5);
   }
   if (t >= T.v2 && t < T.cho2) {
-    e.mouth = 0; e.blue = 1; e.lampC = ICE; const rv = t >= T.back; e.hit = kick; e.f = .84 - .05 * kick; e.bend = .0042 * Math.sin((t - T.v2) * .35);
+    e.mouth = 0; e.blue = 1; e.lampC = ICE; const rv = t >= T.back; e.hit = kick; e.f = .84 - .03 * kick; e.bend = 0;
     if (!rv) {
-      let a = L('我不想沉默'), b = L('悔不当初'); e.yaw += .22 * win(t, a, b, 1.2, .6); e.roll -= .10 * win(t, a, b, 1.2, .6);
-      { const s0 = WT(at('悔不当初'), 4), k = win(t, s0, L('走不出') + .3, .7, .6); e.f += .42 * k; e.y -= .8 * k; e.dim *= 1 - .4 * k; }                       // 困住：视野往里收紧
-      a = L('走不出'); b = L('唯一出口'); e.bend = lerp(e.bend, .009 * Math.sin((t - a) * 4.2), win(t, a, b, .3, .2)); e.roll += .20 * Math.sin((t - a) * 4.2) * win(t, a, b, .3, .2);
-      a = b; b = L('回头带走'); e.sig = win(t, a, b, .06, .12); { const k = win(t, a - .1, b + .25, .4, .4); e.y -= 1.2 * k; e.pitch += .12 * k; }                                 // 唯一出口：整个世界变成出口牌的绿
-      a = b; b = L('不只是情感'); e.yaw += .42 * Math.sin(Math.PI * seg(t, a, b));                                                         // 回头
-      a = L('雨再大'); b = L('走过了多少'); e.rain = win(t, a, b + .4, .25, .6); e.dim *= 1 - .35 * e.rain;
-      a = L('心跳的'); e.spec = win(t, a, b, .12, .25); { const k = win(t, a - .1, b + .2, .45, .5); e.y += 1.4 * k; e.pitch -= .07 * k; }                                         // 频谱：铁轨跟着声音跳
-      a = b; b = L('想要把未来'); if (t >= a && t < b) { const q = Math.min(3, Math.floor((t - a) / ((b - a) / 4))); e.season = [[1.25, .72, 1.0], [.45, 1.25, .75], [1.75, .70, .22], [1.35, 1.35, 1.25]][q]; e.snow = 1; e.sq = q; }   // 换季：四季各一拍
-      a = b; b = L('一起走进'); e.grid = win(t, a, b + 2, .3, .5); a = b; b = L('把爱和照片'); const hi = win(t, a - .3, b + .1, 1.2, .9); e.y += 9 * hi; e.pitch -= .46 * hi; e.frame = Math.max(e.frame, hi);      // 迷宫：升到半空往下看
-      a = L('逃不出'); e.roll += Math.PI * 2 * seg(t, a, b) * 1;
-      a = b; b = L('悲伤一年'); e.photo = win(t, a, b, .25, .25);                                                                           // 照片：整个画面被锁成一张照片
-      a = L('让风和留恋'); b = L('怎么找不到'); e.chain = win(t, a, b + 1, .25, .8); e.y -= .9 * e.chain; e.pitch += .06 * e.chain;
-      a = L('最后却只剩火焰'); e.fire = seg(t, a + .3, WT(at('最后却只剩火焰'), -2)) * (1 - seg(t, T.back - .3, T.back + .5)); e.f -= .12 * e.fire; e.lampC = mix3(ICE, SOD, e.fire);
+      let a = L('走过了多少'), b = L('想要把未来'); if (t >= a && t < b) { const q = Math.min(3, Math.floor((t - a) / ((b - a) / 4))); e.season = [[1.25, .72, 1.0], [.45, 1.25, .75], [1.75, .70, .22], [1.35, 1.35, 1.25]][q]; e.snow = 1; e.sq = q; }   // 换季：四季各一拍
+      a = L('让风和留恋'); b = L('怎么找不到'); e.chain = win(t, a - .8, b + 1, .5, .8);
+      a = L('怎么找不到'); b = L('最后却只剩'); if (t >= a - .05 && t < b + .3) e.lfar = lerp(100, 3.5, Math.pow(clamp((t - a) / (b - a - .35)), .55));   // 终点：路灯从最远处一盏盏灭过来
+      a = L('最后却只剩火焰'); if (t > a + .3) e.lfar = 1e3; e.fire = seg(t, a + .3, WT(at('最后却只剩火焰'), -2)) * (1 - seg(t, T.back - .3, T.back + .5)); e.f -= .12 * e.fire; e.lampC = mix3(ICE, SOD, e.fire);
     } else {
-      { const k = seg(t, T.back, T.back + .9); e.y = -.75 * k; e.pitch = .02 * k; } e.fire = 1 - seg(t, T.back - .3, T.back + .5); e.f -= .12 * e.fire; e.lampC = mix3(ICE, SOD, e.fire);
-      const a = L('梦里回到当初'.slice(0, 4)), b = L('我会忍住开口'); if (t >= a && t < b) { e.mouth = -1; e.blue = 0; e.lampC = SOD; e.flood = .5; e.bend = .002; }               // 梦里回到当初：隧道回来了
+      e.fire = 1 - seg(t, T.back - .3, T.back + .5); e.f -= .12 * e.fire; e.lampC = mix3(ICE, SOD, e.fire);
+      const a = L('梦里回到当初'.slice(0, 4)), b = L('我会忍住开口'); if (t >= a && t < b) { e.mouth = -1; e.blue = 0; e.lampC = SOD; e.flood = .5; }               // 梦里回到当初：隧道回来了
       e.dream = win(t, a, b, .05, .05);
     }
   }
   if (t >= T.cho2) {
     e.mouth = 900; e.bend = 0; e.row = 11 * seg(t, T.cho2 - .5, T.cho2 + 1.5); const a = LT(D.lyrics.length - 2), z = LT(D.lyrics.length - 1);
-    e.ringOn = t > a + .5 ? 1 : 0; e.ring = lerp(.14, 1, clamp((t - a - .5) / (z - a + .1))); e.ringR = lerp(11.5, 4.6, seg(t, z, 179)); e.dawn = seg(t, 158, 179); e.y = lerp(0, 1.5, seg(t, 156, 172)); e.pitch = -.05 * seg(t, 156, 172); e.yaw = .05 * seg(t, 156, 176);
+    e.ringOn = t > a + .5 ? 1 : 0; e.ring = lerp(.14, 1, clamp((t - a - .5) / (z - a + .1))); e.ringR = lerp(11.5, 4.6, seg(t, z, 179)); e.dawn = seg(t, 158, 179); e.y = 1.1; if (t >= WIRE[0] && t < WIRE[1]) { e.wire = 1; e.row = 0; e.dawn = 2.3; }
   }
   if (t >= T.outro) { const k = (t - T.outro) / BEAT; e.dawn = 1 - seg(t, T.outro, 186); e.ringOn = 1 - seg(t, T.outro, 183); e.row = t > 193.6 ? 0 : clamp(11 - Math.floor(k / 1.5), 1, 11); e.out = clamp((t - T.outro) / 13.5) || 1e-4; }
-  const sw = t < T.cho1 || e.blue ? 1 : .25;
-  e.x += sw * (.03 * Math.sin(t * 3.9)); e.y += sw * .02 * Math.sin(t * 7.85) - .05 * kick * (e.hit ? 1 : 0); e.roll += sw * .004 * Math.sin(t * 2.1);
-  if (e.shake) { e.x += e.shake * .07 * Math.sin(t * 34); e.y += e.shake * .05 * Math.sin(t * 27 + 1); }
   return e;
 }
 // ---- 相机：先滚转、再俯仰、再偏航
