@@ -25,7 +25,7 @@ def get(url):
 
 def main():
     chars = set()
-    files = ['lyrics.lrc', 'mv.html'] + [os.path.join('js', f) for f in os.listdir(os.path.join(here, 'js')) if f.endswith('.js')]
+    files = ['lyrics.lrc', 'mv.html', 'data.js'] + [os.path.join('js', f) for f in os.listdir(os.path.join(here, 'js')) if f.endswith('.js')]
     for f in files:                                          # 注释里的字不会画出来，不算（字太多时 Google Fonts 不按 text 子集化，只会返回一堆分片）
         src = open(os.path.join(here, f), encoding='utf-8-sig').read()
         if f.endswith('.js'):
