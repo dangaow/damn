@@ -1,7 +1,7 @@
 """抓娃娃机里面。1 单位 = 5 厘米。python claw.py 宽 高 采样"""
 from forge import *
 import bright
-R = .80; BX, BY = 8.2, 7.6
+R = .80; BX, BY = 8.2, 7.6; HD = {}      # HD：给动画用的把手
 YL, CB_, RD, WH, MT = (.98, .56, .005), (.005, .055, .80), (.86, .055, .012), (.88, .87, .83), (.05, .55, .42)
 def pile(n=235, seed=3):
     """物理模拟：扭蛋从上面倒下来，自己堆好"""
@@ -58,7 +58,7 @@ def claw(z0, spin=.35, cx=0, cy=0):
     for z in (.92, .40): L.append(tube([(.605 * math.cos(a), .605 * math.sin(a), z) for a in np.linspace(0, 2 * math.pi, 80)[:-1]], .022, ed, 5, True))
     P = [(.44, .10), (.84, .05), (1.08, -.30), (1.14, -.92), (1.03, -1.48), (.74, -1.90), (.46, -2.08)]
     for k in range(3):
-        g = link(bpy.data.objects.new('arm', None)); g.parent = e; g.rotation_euler = (0, 0, k * 2 * math.pi / 3); a = strip(spline(P), .27, .07, st); a.parent = g; b = strip(spline(P)[-16:], .33, .12, rb); b.parent = g; b.scale = (1.0, 1.2, 1.0)
+        g0 = link(bpy.data.objects.new('arm0', None)); g0.parent = e; g0.rotation_euler = (0, 0, k * 2 * math.pi / 3); pv = link(bpy.data.objects.new('pivot', None)); pv.parent = g0; pv.location = (.60, 0, .08); g = link(bpy.data.objects.new('arm', None)); g.parent = pv; g.location = (-.60, 0, -.08); HD.setdefault('arms', []).append(pv); a = strip(spline(P), .27, .07, st); a.parent = g; b = strip(spline(P)[-16:], .33, .12, rb); b.parent = g; b.scale = (1.0, 1.2, 1.0)
         bpy.ops.mesh.primitive_cylinder_add(radius=.11, depth=.46, vertices=28, location=(.60, 0, .08), rotation=(math.pi / 2, 0, 0)); c = bpy.context.object; c.data.materials.append(ed); m = c.modifiers.new('b', 'BEVEL'); m.width = .02; c.parent = g
     L.append(tube([(.17 * math.cos(a), 0, 1.44 + .17 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40)[:-1]], .055, ed, 6, True))
     for o in L: o.parent = e
@@ -103,14 +103,18 @@ def scene():
     reset((1, .98, .95), .42); os.makedirs(W + '/sim', exist_ok=True); p, q = pile(); print('PILE', len(p), 'top', round(float(np.percentile(p[:, 2], 98)), 2)); rn = random.Random(12); raw_iron(); cl = thin_mat(); cols = [YL, CB_, RD, WH, MT]; pls = [plastic(c, f'pl{i}') for i, c in enumerate(cols)]; UP = shell(True, cl); DN = [shell(False, m) for m in pls]
     C = Vector((-.75, -6.75, 5.75)); hero = Vector((.15, .75, 0)); top = float(np.percentile(p[:, 2], 98)); hz = top + 2.0
     def cap(loc, quat, ci, kind):
-        for me in (UP, DN[ci]): o = link(bpy.data.objects.new('cap', me)); o.location = loc; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = quat
-        if kind: contents(kind, loc, rn)
+        e = link(bpy.data.objects.new('capE', None)); e.location = loc; e.rotation_mode = 'QUATERNION'; e.rotation_quaternion = quat; t_ = link(bpy.data.objects.new('capT', None)); t_.location = loc
+        for me in (UP, DN[ci]): o = link(bpy.data.objects.new('cap', me)); o.parent = e
+        if kind:
+            old = set(bpy.data.objects); contents(kind, Vector((0, 0, 0)), rn)
+            for o in [o for o in bpy.data.objects if o not in old and o.parent is None]: o.parent = t_
+        return e, t_
     kinds = ['pencil', 'cuff', 'chain', 'sand', 'pencil', 'slip', 'sand']; k = 0
-    for a, b in zip(p, q):
+    for ix_, (a, b) in enumerate(zip(p, q)):
         if (Vector(a) - C).length < 1.55: continue
-        see = a[2] > top - 2.6; ci = rn.choices(range(5), (1, 3, 2, 2.4, 1.2))[0]; cap(Vector(a), Quaternion(b), ci, kinds[k % 7] if see else None); k += see
+        see = a[2] > top - 2.6; ci = rn.choices(range(5), (1, 3, 2, 2.4, 1.2))[0]; HD.setdefault('caps', {})[ix_] = cap(Vector(a), Quaternion(b), ci, kinds[k % 7] if see else None); k += see
     # 爪子和它抓着的那一颗
-    cap(Vector((hero.x, hero.y, hz)), Quaternion((0, 1, 0), .28) @ Quaternion((1, 0, 0), 1.18), 2, None); cuff_piece((hero.x + .02, hero.y - .06, hz + .02), (.42, .50, .30), 1.04); claw(hz + 1.36, math.pi / 2, hero.x, hero.y); L, Wd, r = .74, .47, .066; zc = hz + 1.36 + 1.61 - .055; iron_chain([(hero.x, hero.y, zc + .5 * i) for i in range(30)], L, Wd, r, 5, 3, bpy.data.materials['rawiron'])
+    HD['hero'] = cap(Vector((hero.x, hero.y, hz)), Quaternion((0, 1, 0), .28) @ Quaternion((1, 0, 0), 1.18), 2, None); cu = HD['cuff'] = cuff_piece((.02, -.06, .02), (.42, .50, .30), 1.04); cu.parent = HD['hero'][1]; HD['hz'] = hz; HD['xy'] = (hero.x, hero.y); HD['claw'] = claw(hz + 1.36, math.pi / 2, hero.x, hero.y); L, Wd, r = .74, .47, .066; zc = hz + 1.36 + 1.61 - .055; HD['chain'] = iron_chain([(hero.x, hero.y, zc + .5 * i) for i in range(30)], L, Wd, r, 5, 3, bpy.data.materials['rawiron'])
     # 机器：黄漆的框，三面玻璃
     yl = paint(YL, .30, .10, 'ylw'); H = 19.; al = steel_mat('alu', (.62, .63, .65)); lamp = emit((1, .97, .90), 1.6, 'lamp'); gl = thin_mat('pane', (.97, .99, .985), .006, .9)
     for s_, l_ in (((2 * BX + 2, 2 * BY + 2, .3), (0, 0, H + .15)), ((2 * BX, 2 * BY, .3), (0, 0, -.15)), ((2 * BX, .7, 3.4), (0, BY + .2, 1.7)), ((.7, 2 * BY, 3.4), (-BX - .2, 0, 1.7)), ((.7, 2 * BY, 3.4), (BX + .2, 0, 1.7))): box(s_, l_, yl, .05)
