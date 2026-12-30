@@ -1,10 +1,21 @@
 """把逐帧小块贴回底板，加字幕，配原声。python comp.py 宽 高 [帧,帧…]"""
 import sys, os, json, subprocess, numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
-W = os.environ['JS_WORK']; d = W + '/anim'; T0, FPS, STL = 24.5, 60, 246; w, h = int(sys.argv[1]), int(sys.argv[2]); B = np.load(W + '/box.npy'); OW, OH = 1920, 1080
+W = os.environ['JS_WORK']; d = W + '/anim'; T0, FPS, HIT, STL = 24.5, 60, 205, 246; w, h = int(sys.argv[1]), int(sys.argv[2]); B = np.load(W + '/box.npy'); OW, OH = 1920, 1080
 PL = [np.asarray(Image.open(f'{d}/plate{c}.png').convert('RGB'), 'f4') for c in 'AB']; F = ImageFont.truetype(W + '/fonts/sans7.ttf', 58); L = [l for l in json.load(open(W + '/d.json'))['lyrics'] if 24 < l['words'][0]['t'] < 30.3]
-def frame(f):
-    x0, x1, y0, y1 = B[f]; p = np.asarray(Image.open(f'{d}/{f:04d}.png').convert('RGB'), 'f4'); ph, pw = p.shape[:2]; X = int(round(x0 * w)); Y = int(round((1 - y1) * h)); X = min(X, w - pw); Y = min(Y, h - ph); im = PL[f >= STL].copy(); k = 26; r = np.arange(pw); mx = np.ones(pw) * np.clip(np.minimum((r + 1) / k if X > 0 else 1., (pw - r) / k if X + pw < w else 1.), 0, 1); r = np.arange(ph); my = np.ones(ph) * np.clip(np.minimum((r + 1) / k if Y > 0 else 1., (ph - r) / k if Y + ph < h else 1.), 0, 1); m = (mx[None] * my[:, None]); m = (m * m * (3 - 2 * m))[..., None]; im[Y:Y + ph, X:X + pw] = im[Y:Y + ph, X:X + pw] * (1 - m) + p * m; return Image.fromarray(im.clip(0, 255).astype('u1')).resize((OW, OH), Image.LANCZOS)
+LAST = {}
+def moved(p, q, th=30):
+    """哪里真的动了：和底板差得多的像素，往外扩一圈再羽化"""
+    D = np.abs(p - q).max(-1); im = Image.fromarray(np.clip(D * 4, 0, 255).astype('u1')).filter(ImageFilter.GaussianBlur(1.6)); im = im.point(lambda v: 255 if v > th else 0).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(23)).filter(ImageFilter.GaussianBlur(5)); return (np.asarray(im, 'f4') / 255)[..., None]
+def raw(f):
+    x0, x1, y0, y1 = B[f]; p = np.asarray(Image.open(f'{d}/{f:04d}.png').convert('RGB'), 'f4'); ph, pw = p.shape[:2]; X = min(int(np.float32(x0) * w), w - pw); Y = min(h - int(np.float32(y1) * h), h - ph); k = 26
+    ed = lambda n, lo, hi: np.ones(n) * np.clip(np.minimum((np.arange(n) + 1) / k if lo else 1., (n - np.arange(n)) / k if hi else 1.), 0, 1); m = ed(pw, X > 0, X + pw < w)[None] * ed(ph, Y > 0, Y + ph < h)[:, None]; m = (m * m * (3 - 2 * m))[..., None]
+    if f >= STL and STL not in LAST: LAST[STL] = raw(STL - 1)
+    im = (LAST[STL] if f >= STL else PL[0]).copy(); c = lambda i: PL[i][Y:Y + ph, X:X + pw]; r = p
+    for i in (() if f >= STL else (1, 0) if f >= HIT else (0,)): a = moved(p, c(i)); r = c(i) * (1 - a) + r * a      # 停稳的用 B，没被碰过的用 A
+    if HIT <= f < HIT + 9: a = moved(p, c(0), 90); q = (f - HIT + 1) / 10; r = r * a + (c(0) * (1 - q) + r * q) * (1 - a)      # 影子慢慢带进来，不突然变暗
+    im[Y:Y + ph, X:X + pw] = im[Y:Y + ph, X:X + pw] * (1 - m) + r * m; return im
+def frame(f): return Image.fromarray(raw(f).clip(0, 255).astype('u1')).resize((OW, OH), Image.LANCZOS)
 def sub(im, t):
     """底部小字幕：没唱到的淡一点，唱到的变实；不发光，只有一层很淡的影子"""
     t = t + .03
