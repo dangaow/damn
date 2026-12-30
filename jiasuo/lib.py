@@ -124,8 +124,9 @@ def catenary(a, b, slack, n=200, floor=None):
         if floor is not None: p.z = max(p.z, floor)
         out.append(p)
     return out
-def chain(pts, me, L=.10, r=.0105, twist=.25, seed=1):
-    pts = [Vector(p) for p in pts]; step = L - 2 * r - .002; d = [0]
+def chain(pts, me, L=.10, r=.0105, twist=.25, seed=1, gap=.0, phase=.5):
+    pts = [Vector(p) for p in pts]; step = L - 4 * r + gap  # 两环内侧勾着：节距 = 内长 = 外长 - 两倍铁粗
+    d = [0]
     for a, b in zip(pts, pts[1:]): d.append(d[-1] + (b - a).length)
     def at(s):
         s = max(0, min(d[-1], s)); lo = 0
@@ -135,7 +136,7 @@ def chain(pts, me, L=.10, r=.0105, twist=.25, seed=1):
     rnd = random.Random(seed); obs = []; n = int(d[-1] / step); up = Vector((0, 0, 1))
     for i in range(n):
         a, b = at(i * step), at((i + 1) * step); t = (b - a).normalized(); s = t.cross(up); s = s.normalized() if s.length > .05 else Vector((0, 1, 0)); u = s.cross(t)
-        m = Matrix((t, s, u)).transposed(); o = link(bpy.data.objects.new('k', me)); o.matrix_world = Matrix.Translation((a + b) / 2) @ m.to_4x4() @ Matrix.Rotation(math.pi / 2 * (i % 2) + rnd.uniform(-1, 1) * twist + .5, 4, 'X'); obs.append(o)
+        m = Matrix((t, s, u)).transposed(); o = link(bpy.data.objects.new('k', me)); o.matrix_world = Matrix.Translation((a + b) / 2) @ m.to_4x4() @ Matrix.Rotation(math.pi / 2 * (i % 2) + rnd.uniform(-1, 1) * twist + phase, 4, 'X'); obs.append(o)
     return obs
 def ring_band(R=.052, h=.034, th=.007, a0=0, a1=2 * math.pi, mat=None, n=96):
     """铐圈：一条厚铁带弯成圈；UV 沿圈展开，外侧可以刻字"""
