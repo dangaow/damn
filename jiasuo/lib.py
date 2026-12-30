@@ -22,6 +22,7 @@ def render(path, w=960, h=540, spp=64, exposure=0, look='AgX - Medium High Contr
     s = bpy.context.scene; s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = .02
     c.use_denoising = True; c.max_bounces = bounces; c.diffuse_bounces = 4; c.glossy_bounces = 4; c.transmission_bounces = 6; c.transparent_max_bounces = 12; c.volume_bounces = volb; c.sample_clamp_indirect = clamp; c.caustics_reflective = c.caustics_refractive = False
     s.render.resolution_x = w; s.render.resolution_y = h; s.render.resolution_percentage = 100; s.view_settings.view_transform = 'AgX'
+    if look == 'STD': s.view_settings.view_transform = 'Standard'; look = 'None'
     try: s.view_settings.look = look
     except Exception as e: print(e)
     s.view_settings.exposure = exposure; s.render.image_settings.file_format = 'PNG'; s.render.filepath = path; bpy.ops.render.render(write_still=True)
