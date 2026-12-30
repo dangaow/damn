@@ -20,7 +20,7 @@ def cam(loc, look, lens=35, f=0, focus=None, roll=0):
     bpy.context.scene.camera = o; return o
 def render(path, w=960, h=540, spp=64, exposure=0, look='AgX - Medium High Contrast', bounces=6, clamp=6, volb=1):
     s = bpy.context.scene; s.render.engine = 'CYCLES'; c = s.cycles; c.device = 'CPU'; c.samples = spp; c.use_adaptive_sampling = True; c.adaptive_threshold = .02
-    c.use_denoising = True; c.max_bounces = bounces; c.diffuse_bounces = 4; c.glossy_bounces = 4; c.transmission_bounces = 6; c.transparent_max_bounces = 12; c.volume_bounces = volb; c.sample_clamp_indirect = clamp; c.caustics_reflective = c.caustics_refractive = False
+    c.use_denoising = True; c.max_bounces = bounces; c.diffuse_bounces = 4; c.glossy_bounces = 4; c.transmission_bounces = max(6, bounces); c.transparent_max_bounces = 24; c.volume_bounces = volb; c.sample_clamp_indirect = clamp; c.caustics_reflective = c.caustics_refractive = False
     s.render.resolution_x = w; s.render.resolution_y = h; s.render.resolution_percentage = 100; s.view_settings.view_transform = 'AgX'
     if look == 'STD': s.view_settings.view_transform = 'Standard'; look = 'None'
     try: s.view_settings.look = look
